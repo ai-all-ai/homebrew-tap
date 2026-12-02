@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decideVersion } from '../scripts/update-formula.mjs';
+import { decideVersion, readFormulaVersion, updateFormula } from '../scripts/update-formula.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workflowPath = path.join(root, '.github', 'workflows', 'update-formula.yml');
@@ -43,6 +43,21 @@ test('a newer stable npm version is eligible for a formula update', () => {
   assert.deepEqual(decideVersion('0.2.9', '0.3.0'), { status: 'update' });
 });
 
+test('a stable release replaces a prerelease formula of the same version', () => {
+  assert.deepEqual(decideVersion('0.4.0-beta.4', '0.4.0'), { status: 'update' });
+});
+
+test('all supported CLI formulas pass the version parser', () => {
+  for (const formula of ['aiall', 'ds7', 'ui']) {
+    const contents = fs.readFileSync(path.join(root, 'Formula', `${formula}.rb`), 'utf8');
+    assert.ok(readFormulaVersion(contents, formula));
+  }
+});
+
+test('unknown formula names are rejected instead of updating AI.ALL by default', async () => {
+  await assert.rejects(updateFormula('unknown'), /Unknown formula: unknown/);
+});
+
 test('malformed package versions are rejected', () => {
-  assert.throws(() => decideVersion('0.2.0', 'not-a-version'), /Invalid stable npm version/);
+  assert.throws(() => decideVersion('0.2.0', 'not-a-version'), /Invalid npm version/);
 });

@@ -19,29 +19,40 @@ const FORMULAS = {
     formulaPath: path.join(root, 'Formula', 'ds7.rb'),
     registryUrl: 'https://registry.npmjs.org/@ai.all/ds7/latest',
   },
+  ui: {
+    packageName: '@ai.all/ui',
+    binName: 'ui',
+    formulaPath: path.join(root, 'Formula', 'ui.rb'),
+    registryUrl: 'https://registry.npmjs.org/@ai.all/ui/latest',
+  },
 };
 
-function stableVersionParts(version) {
+const versionPattern =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+
+function parseVersion(version) {
   if (typeof version !== 'string') throw Error('npm registry response is missing a version string');
-  if (/^\d+\.\d+\.\d+-[0-9A-Za-z.-]+(?:\+[0-9A-Za-z.-]+)?$/.test(version)) return null;
-  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
-  if (!match) throw Error(`Invalid stable npm version: ${version}`);
-  return match.slice(1).map(BigInt);
+  const match = versionPattern.exec(version);
+  if (!match) throw Error(`Invalid npm version: ${version}`);
+  return {
+    parts: match.slice(1, 4).map(BigInt),
+    prerelease: match[4] ?? null,
+  };
 }
 
 export function decideVersion(currentVersion, publishedVersion) {
-  const current = stableVersionParts(currentVersion);
-  const published = stableVersionParts(publishedVersion);
-  if (!published) return { status: 'prerelease' };
-  if (!current) throw Error(`Current formula version is not stable: ${currentVersion}`);
+  const current = parseVersion(currentVersion);
+  const published = parseVersion(publishedVersion);
+  if (published.prerelease) return { status: 'prerelease' };
   for (let i = 0; i < 3; i++) {
-    if (published[i] > current[i]) return { status: 'update' };
-    if (published[i] < current[i]) return { status: 'older' };
+    if (published.parts[i] > current.parts[i]) return { status: 'update' };
+    if (published.parts[i] < current.parts[i]) return { status: 'older' };
   }
+  if (current.prerelease) return { status: 'update' };
   return { status: 'unchanged' };
 }
 
-function readFormulaVersion(contents, binName = 'aiall') {
+export function readFormulaVersion(contents, binName = 'aiall') {
   const urlMatches = [...contents.matchAll(/^  url "([^"]+)"$/gm)];
   const testPattern = new RegExp(
     `^    assert_match "([^"]+)", shell_output\\("#{bin}\\/${binName} --version"\\)$`,
@@ -53,7 +64,7 @@ function readFormulaVersion(contents, binName = 'aiall') {
   }
   const url = new URL(urlMatches[0][1]);
   const urlPattern = new RegExp(
-    `^\\/@ai\\.all\\/${binName}\\/-\\/(${binName}-)?(\\d+\\.\\d+\\.\\d+)\\.tgz$`,
+    `^\\/@ai\\.all\\/${binName}\\/-\\/(${binName}-)?(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)\\.tgz$`,
   );
   const match = urlPattern.exec(url.pathname);
   if (
@@ -108,7 +119,7 @@ async function getLatestPackage(conf) {
   const metadata = await response.json();
   if (metadata.name !== conf.packageName)
     throw Error(`Unexpected package name from npm registry: ${metadata.name}`);
-  stableVersionParts(metadata.version);
+  parseVersion(metadata.version);
   if (!metadata.dist || typeof metadata.dist.tarball !== 'string')
     throw Error('npm registry response is missing dist.tarball');
   const expectedUrl = `https://registry.npmjs.org/@ai.all/${conf.binName}/-/${conf.binName}-${metadata.version}.tgz`;
@@ -150,7 +161,8 @@ function writeOutput({ changed, version, status, sha256 = '' }) {
 }
 
 export async function updateFormula(target = 'aiall') {
-  const conf = FORMULAS[target] || FORMULAS.aiall;
+  const conf = FORMULAS[target];
+  if (!conf) throw Error(`Unknown formula: ${target}`);
   const original = fs.readFileSync(conf.formulaPath, 'utf8');
   const currentVersion = readFormulaVersion(original, conf.binName);
   const { metadata, tarballUrl } = await getLatestPackage(conf);

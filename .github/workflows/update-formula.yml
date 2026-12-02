@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       formula:
-        description: 'Formula to update (aiall, ds7, or leave empty for all)'
+        description: 'Formula to update (aiall, ds7, ui, or leave empty for all)'
         required: false
         default: ''
 
@@ -31,6 +31,7 @@ jobs:
         formula:
           - aiall
           - ds7
+          - ui
 
     steps:
       - uses: actions/checkout@v6
