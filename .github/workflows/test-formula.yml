@@ -17,6 +17,7 @@ jobs:
         formula:
           - aiall
           - ds7
+          - ui
 
     steps:
       - uses: actions/checkout@v6
