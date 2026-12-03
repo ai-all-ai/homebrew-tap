@@ -12,7 +12,7 @@ This repository distributes the AI.ALL command-line tools through Homebrew. The 
 | [UI](https://github.com/ai-all-ai/ui) | [`@ai.all/ui`](https://www.npmjs.com/package/@ai.all/ui) · `ui` | Vue components, design tokens, the Brandbook, developer tools, and source-media workflows. |
 | [Homebrew Tap](https://github.com/ai-all-ai/homebrew-tap) | `ai-all-ai/tap` | Formula definitions and tested update pull requests for the four published npm CLIs. |
 
-DS is currently a prerelease: `0.1.0-beta.0` is published on npm and is also its `latest` dist-tag, so the `ds` formula installs that beta. The canonical product boundaries, dependency details, and version sources are maintained in [AI.ALL's ecosystem guide](https://github.com/ai-all-ai/aiall/blob/main/docs/ECOSYSTEM.md).
+DS is currently a prerelease: its newest beta is also its npm `latest` dist-tag, so the `ds` formula installs that beta. The live version badges are in the [README](../README.md#current-versions). The canonical product boundaries, dependency details, and version sources are maintained in [AI.ALL's ecosystem guide](https://github.com/ai-all-ai/aiall/blob/main/docs/ECOSYSTEM.md).
 
 ## How the products fit together
 
