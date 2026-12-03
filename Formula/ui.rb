@@ -2,8 +2,8 @@ class Ui < Formula
   desc "Universal monochrome UI foundation, design tokens, and living pattern catalog for DS7 web projects"
   homepage "https://github.com/ai-all-ai/ui"
 
-  url "https://registry.npmjs.org/@ai.all/ui/-/ui-0.4.0-beta.4.tgz"
-  sha256 "987414f53e813e8213d9943378420ac0cca7744b0c0af2ad51b01f2894b2762f"
+  url "https://registry.npmjs.org/@ai.all/ui/-/ui-1.0.0.tgz"
+  sha256 "e546b6c4681762ef8ce51846a0d8b1cbb13f7209c9a96bf22cd5ffab0f0507d7"
 
   license "MIT"
 
@@ -15,6 +15,6 @@ class Ui < Formula
   end
 
   test do
-    assert_match "0.4.0-beta.4", shell_output("#{bin}/ui --version")
+    assert_match "1.0.0", shell_output("#{bin}/ui --version")
   end
 end
