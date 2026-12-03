@@ -2,8 +2,8 @@ class Ds7 < Formula
   desc "Web architecture standard and quality gates for AI coding agents"
   homepage "https://github.com/ai-all-ai/ds7"
 
-  url "https://registry.npmjs.org/@ai.all/ds7/-/ds7-2.12.0.tgz"
-  sha256 "80cf4ee37e7174057ee13e8a71755d838401502b7e016d38d01061f837be04f7"
+  url "https://registry.npmjs.org/@ai.all/ds7/-/ds7-2.13.0.tgz"
+  sha256 "af65ad7346ec8b55b5d14f5ab20f2611801ce4fd81f052cbe6b76da215c3156b"
 
   license "MIT"
 
@@ -15,6 +15,6 @@ class Ds7 < Formula
   end
 
   test do
-    assert_match "2.12.0", shell_output("#{bin}/ds7 --version")
+    assert_match "2.13.0", shell_output("#{bin}/ds7 --version")
   end
 end
