@@ -19,7 +19,7 @@ brew update
 brew upgrade aiall ds ds7 ui
 ```
 
-The formulas install the published `@ai.all/aiall`, `@ai.all/ds`, `@ai.all/ds7`, and `@ai.all/ui` npm packages and require Node.js. DS is currently a prerelease: its npm `latest` dist-tag points to the newest beta (see the badges below), so `brew install ds` installs it.
+The formulas install the published `@ai.all/aiall`, `@ai.all/ds`, `@ai.all/ds7`, and `@ai.all/ui` npm packages and require Node.js.
 
 ## Current versions
 
