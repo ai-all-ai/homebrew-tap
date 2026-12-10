@@ -1,8 +1,8 @@
 class Aiall < Formula
   desc "Unified project instructions for AI coding agents"
   homepage "https://github.com/ai-all-ai/aiall"
-  url "https://registry.npmjs.org/@ai.all/aiall/-/aiall-1.3.0.tgz"
-  sha256 "2f3768b989dc3a537c80d7f4a54624e260500d48dcf17ea3baf983d18498d8bd"
+  url "https://registry.npmjs.org/@ai.all/aiall/-/aiall-1.4.1.tgz"
+  sha256 "f48b3b3b06117dabef409ea52a0a7344ff90d14904d2f68efb5d06e94a787abf"
   license "MIT"
 
   depends_on "node"
@@ -13,6 +13,6 @@ class Aiall < Formula
   end
 
   test do
-    assert_match "1.3.0", shell_output("#{bin}/aiall --version")
+    assert_match "1.4.1", shell_output("#{bin}/aiall --version")
   end
 end
