@@ -9,14 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       formula:
-        description: 'Formula to update (aiall, ds, ds7, ui, or leave empty for all)'
-        required: false
-        default: ''
+        description: Formula to update
+        type: choice
+        options: [all, aiall, ds, ds7, ui]
+        default: all
 
 permissions:
   contents: write
   pull-requests: write
 
+# A newer pending run replaces an older one, so every automatic run checks all formulas.
 concurrency:
   group: update-homebrew-formulas
   cancel-in-progress: false
@@ -25,6 +27,9 @@ jobs:
   update:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ inputs.formula || 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,39 +40,35 @@ jobs:
           - ui
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
 
       # Rewrites the workspace, so it must precede any file changes.
       - uses: Homebrew/actions/setup-homebrew@10669e71e42bc61dc512fc78f7e9ef0b089d5e09 # main
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
-      - name: Test version decision
-        if: inputs.formula == '' || inputs.formula == matrix.formula
-        run: node --test
-
       - name: Check npm latest and update formula if a newer version is published
         id: update
-        if: inputs.formula == '' || inputs.formula == matrix.formula
+        if: env.TARGET == 'all' || env.TARGET == matrix.formula
         run: node scripts/update-formula.mjs ${{ matrix.formula }}
 
       - name: Audit and install updated formula
         if: steps.update.outputs.changed == 'true'
-        run: bash scripts/test-formula.sh Formula/${{ matrix.formula }}.rb
+        run: bash scripts/test-formula.sh ${{ matrix.formula }}
 
-      - name: Open or update the version-specific pull request
+      - name: Open or update the pull request of the formula
         if: steps.update.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: automation/${{ matrix.formula }}-v${{ steps.update.outputs.version }}
+          branch: automation/${{ matrix.formula }}
           delete-branch: true
-          author: ai-all-ai <ai.all.ruw@gmail.com>
-          committer: ai-all-ai <ai.all.ruw@gmail.com>
+          author: Igor Orlov <ai.all.ruw@gmail.com>
+          committer: Igor Orlov <ai.all.ruw@gmail.com>
           commit-message: 'chore(${{ matrix.formula }}): update formula to ${{ steps.update.outputs.version }}'
           title: 'chore(${{ matrix.formula }}): update formula to ${{ steps.update.outputs.version }}'
           body: |

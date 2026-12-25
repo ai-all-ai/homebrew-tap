@@ -6,32 +6,34 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const FORMULAS = {
-  aiall: {
-    packageName: '@ai.all/aiall',
-    binName: 'aiall',
-    formulaPath: path.join(root, 'Formula', 'aiall.rb'),
-    registryUrl: 'https://registry.npmjs.org/@ai.all/aiall/latest',
-  },
-  ds7: {
-    packageName: '@ai.all/ds7',
-    binName: 'ds7',
-    formulaPath: path.join(root, 'Formula', 'ds7.rb'),
-    registryUrl: 'https://registry.npmjs.org/@ai.all/ds7/latest',
-  },
-  ds: {
-    packageName: '@ai.all/ds',
-    binName: 'ds',
-    formulaPath: path.join(root, 'Formula', 'ds.rb'),
-    registryUrl: 'https://registry.npmjs.org/@ai.all/ds/latest',
-  },
-  ui: {
-    packageName: '@ai.all/ui',
-    binName: 'ui',
-    formulaPath: path.join(root, 'Formula', 'ui.rb'),
-    registryUrl: 'https://registry.npmjs.org/@ai.all/ui/latest',
-  },
+const registry = 'https://registry.npmjs.org';
+
+// Every Formula/<name>.rb installs the npm package @ai.all/<name> and its <name> command.
+export const formulaNames = fs
+  .readdirSync(path.join(root, 'Formula'))
+  .filter((file) => file.endsWith('.rb'))
+  .map((file) => file.slice(0, -'.rb'.length))
+  .sort();
+
+function formulaPath(name) {
+  if (!formulaNames.includes(name)) throw Error(`Unknown formula: ${name}`);
+  return path.join(root, 'Formula', `${name}.rb`);
+}
+
+const patterns = {
+  url: /^  url "([^"]+)"$/gm,
+  sha256: /^  sha256 "([0-9a-f]{64})"$/gm,
+  assertion: /^    assert_match "([^"]+)", shell_output\("#\{bin\}\/([^" ]+) --version"\)$/gm,
 };
+
+function matchOne(contents, field) {
+  const matches = [...contents.matchAll(patterns[field])];
+  if (matches.length !== 1)
+    throw Error(`Formula must contain exactly one ${field} line, found ${matches.length}`);
+  return matches[0];
+}
+
+const tarballUrlFor = (name, version) => `${registry}/@ai.all/${name}/-/${name}-${version}.tgz`;
 
 const versionPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -83,35 +85,15 @@ function comparePrerelease(current, published) {
   return 0;
 }
 
-export function readFormulaVersion(contents, binName = 'aiall') {
-  const urlMatches = [...contents.matchAll(/^  url "([^"]+)"$/gm)];
-  const testPattern = new RegExp(
-    `^    assert_match "([^"]+)", shell_output\\("#{bin}\\/${binName} --version"\\)$`,
-    'gm',
-  );
-  const testMatches = [...contents.matchAll(testPattern)];
-  if (urlMatches.length !== 1 || testMatches.length !== 1) {
-    throw Error(`Formula must contain exactly one URL and one ${binName} --version assertion`);
-  }
-  const url = new URL(urlMatches[0][1]);
-  const urlPattern = new RegExp(
-    `^\\/@ai\\.all\\/${binName}\\/-\\/(${binName}-)?(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)\\.tgz$`,
-  );
-  const match = urlPattern.exec(url.pathname);
-  if (
-    url.protocol !== 'https:' ||
-    url.hostname !== 'registry.npmjs.org' ||
-    url.port ||
-    url.search ||
-    url.hash ||
-    !match
-  ) {
-    throw Error(`Current formula URL is not an official ${binName} npm tarball URL`);
-  }
-  const versionInUrl = match[2];
-  if (versionInUrl !== testMatches[0][1])
-    throw Error('Formula URL version and test version do not match');
-  return versionInUrl;
+export function readFormulaVersion(contents, name) {
+  const url = matchOne(contents, 'url')[1];
+  matchOne(contents, 'sha256');
+  const [, version, command] = matchOne(contents, 'assertion');
+  if (command !== name) throw Error(`Formula test must run ${name} --version, not ${command}`);
+  parseVersion(version);
+  if (url !== tarballUrlFor(name, version))
+    throw Error(`Formula URL is not the official npm tarball of ${name} ${version}: ${url}`);
+  return version;
 }
 
 function tarEntry(buffer, target) {
@@ -139,27 +121,25 @@ function tarEntry(buffer, target) {
   throw Error('npm tarball does not contain package/package.json');
 }
 
-async function getLatestPackage(conf) {
-  const response = await fetch(conf.registryUrl, { headers: { accept: 'application/json' } });
+async function fetchFromRegistry(url) {
+  const response = await fetch(url);
   if (!response.ok)
-    throw Error(
-      `npm registry lookup failed (${response.status} ${response.statusText}) at ${conf.registryUrl}`,
-    );
-  if (new URL(response.url).origin !== 'https://registry.npmjs.org')
-    throw Error('npm registry metadata redirected outside registry.npmjs.org');
-  const metadata = await response.json();
-  if (metadata.name !== conf.packageName)
+    throw Error(`npm registry request failed (${response.status} ${response.statusText}): ${url}`);
+  if (new URL(response.url).origin !== registry)
+    throw Error(`npm registry redirected outside ${registry}: ${url}`);
+  return response;
+}
+
+async function getLatestPackage(name) {
+  const metadata = await (await fetchFromRegistry(`${registry}/@ai.all/${name}/latest`)).json();
+  if (metadata.name !== `@ai.all/${name}`)
     throw Error(`Unexpected package name from npm registry: ${metadata.name}`);
   parseVersion(metadata.version);
-  if (!metadata.dist || typeof metadata.dist.tarball !== 'string')
-    throw Error('npm registry response is missing dist.tarball');
-  const expectedUrl = `https://registry.npmjs.org/@ai.all/${conf.binName}/-/${conf.binName}-${metadata.version}.tgz`;
-  const tarballUrl = new URL(metadata.dist.tarball);
-  if (tarballUrl.href !== expectedUrl)
-    throw Error(`Refusing unexpected npm tarball URL: ${metadata.dist.tarball}`);
+  if (metadata.dist?.tarball !== tarballUrlFor(name, metadata.version))
+    throw Error(`Refusing unexpected npm tarball URL: ${metadata.dist?.tarball}`);
   if (typeof metadata.dist.integrity !== 'string')
     throw Error('npm registry response is missing dist.integrity');
-  return { metadata, tarballUrl: expectedUrl };
+  return metadata;
 }
 
 function verifyIntegrity(bytes, integrity) {
@@ -173,80 +153,51 @@ function verifyIntegrity(bytes, integrity) {
     throw Error('Downloaded npm tarball does not match registry dist.integrity');
 }
 
-function replaceOne(contents, pattern, replacement, description) {
-  const matches = contents.match(pattern) || [];
-  if (matches.length !== 1)
-    throw Error(`Expected exactly one ${description}, found ${matches.length}`);
-  return contents.replace(pattern, replacement);
-}
-
-function writeOutput({ changed, version, status, sha256 = '' }) {
-  const output = process.env.GITHUB_OUTPUT;
-  if (output) {
-    fs.appendFileSync(
-      output,
-      `changed=${changed}\nversion=${version}\nstatus=${status}\nsha256=${sha256}\n`,
-    );
-  }
+function writeOutput(changed, version, status) {
+  if (process.env.GITHUB_OUTPUT)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\nversion=${version}\n`);
   console.log(`Homebrew formula update status: ${status}; npm version: ${version}`);
 }
 
-export async function updateFormula(target = 'aiall') {
-  const conf = FORMULAS[target];
-  if (!conf) throw Error(`Unknown formula: ${target}`);
-  const original = fs.readFileSync(conf.formulaPath, 'utf8');
-  const currentVersion = readFormulaVersion(original, conf.binName);
-  const { metadata, tarballUrl } = await getLatestPackage(conf);
-  const decision = decideVersion(currentVersion, metadata.version);
-  if (decision.status !== 'update') {
-    writeOutput({ changed: false, version: metadata.version, status: decision.status });
-    return { changed: false, ...decision, currentVersion, publishedVersion: metadata.version };
-  }
+export async function updateFormula(name) {
+  const file = formulaPath(name);
+  const original = fs.readFileSync(file, 'utf8');
+  const currentVersion = readFormulaVersion(original, name);
+  const { version, dist } = await getLatestPackage(name);
+  const { status } = decideVersion(currentVersion, version);
+  if (status !== 'update') return writeOutput(false, version, status);
 
-  const response = await fetch(tarballUrl);
-  if (!response.ok)
-    throw Error(
-      `npm tarball download failed (${response.status} ${response.statusText}): ${tarballUrl}`,
-    );
-  if (new URL(response.url).origin !== 'https://registry.npmjs.org')
-    throw Error('npm tarball redirected outside registry.npmjs.org');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length === 0) throw Error('Downloaded npm tarball is empty');
-  verifyIntegrity(bytes, metadata.dist.integrity);
+  const bytes = Buffer.from(await (await fetchFromRegistry(dist.tarball)).arrayBuffer());
+  verifyIntegrity(bytes, dist.integrity);
   const archivePackage = tarEntry(bytes, 'package/package.json');
-  if (archivePackage.name !== conf.packageName || archivePackage.version !== metadata.version) {
+  if (archivePackage.name !== `@ai.all/${name}` || archivePackage.version !== version)
     throw Error(
       `Tarball package identity mismatch: ${archivePackage.name}@${archivePackage.version}`,
     );
-  }
-  const sha256 = createHash('sha256').update(bytes).digest('hex');
-  let updated = replaceOne(original, /^  url "[^"]+"$/gm, `  url "${tarballUrl}"`, 'formula URL');
-  updated = replaceOne(updated, /^  sha256 "[0-9a-f]{64}"$/gm, `  sha256 "${sha256}"`, 'SHA-256');
-  const testPattern = new RegExp(
-    `^    assert_match "[^"]+", shell_output\\("#{bin}\\/${conf.binName} --version"\\)$`,
-    'gm',
-  );
-  updated = replaceOne(
-    updated,
-    testPattern,
-    `    assert_match "${metadata.version}", shell_output("#{bin}/${conf.binName} --version")`,
-    'version assertion',
-  );
-  fs.writeFileSync(conf.formulaPath, updated);
-  writeOutput({ changed: true, version: metadata.version, status: 'updated', sha256 });
-  return {
-    changed: true,
-    status: 'updated',
-    currentVersion,
-    publishedVersion: metadata.version,
-    tarballUrl,
-    sha256,
-  };
+
+  // readFormulaVersion has checked that each line occurs exactly once.
+  const updated = original
+    .replace(patterns.url, `  url "${dist.tarball}"`)
+    .replace(patterns.sha256, `  sha256 "${createHash('sha256').update(bytes).digest('hex')}"`)
+    .replace(
+      patterns.assertion,
+      `    assert_match "${version}", shell_output("#{bin}/${name} --version")`,
+    );
+  readFormulaVersion(updated, name);
+  fs.writeFileSync(file, updated);
+  writeOutput(true, version, 'updated');
+}
+
+// Usage: update-formula.mjs <formula>            update the formula to npm latest
+//        update-formula.mjs --current <formula>  validate the formula and print its version
+async function main([first, second]) {
+  if (first === '--current')
+    console.log(readFormulaVersion(fs.readFileSync(formulaPath(second), 'utf8'), second));
+  else await updateFormula(first);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const target = process.argv[2] || 'aiall';
-  updateFormula(target).catch((error) => {
+  main(process.argv.slice(2)).catch((error) => {
     console.error(`Homebrew formula update failed: ${error.message}`);
     process.exitCode = 1;
   });

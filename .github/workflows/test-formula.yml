@@ -1,6 +1,8 @@
 name: Test Homebrew formula
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,6 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -21,22 +24,22 @@ jobs:
           - ui
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Rewrites the workspace, so it must precede any file changes.
       - uses: Homebrew/actions/setup-homebrew@10669e71e42bc61dc512fc78f7e9ef0b089d5e09 # main
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
       - name: Check code formatting
         if: matrix.formula == 'aiall'
-        run: npx --yes prettier@3.10.2 --check "**/*.{js,mjs,cjs,json,yml,yaml}"
+        run: npx --yes prettier@3.10.3 --check "**/*.{js,mjs,cjs,json,yml,yaml}"
 
       - name: Test updater version decisions
         if: matrix.formula == 'aiall'
         run: node --test
 
       - name: Audit, install, and test the formula
-        run: bash scripts/test-formula.sh Formula/${{ matrix.formula }}.rb
+        run: bash scripts/test-formula.sh ${{ matrix.formula }}
