@@ -63,11 +63,13 @@ test('unknown and missing formula names are rejected', async () => {
   await assert.rejects(updateFormula(), /Unknown formula/);
 });
 
-test('workflows cover every formula', () => {
+test('workflows and README cover every formula', () => {
   const matrix = `        formula:\n${formulaNames.map((name) => `          - ${name}\n`).join('')}`;
   assert.ok(read('.github', 'workflows', 'test-formula.yml').includes(matrix));
   assert.ok(updater.includes(matrix));
   assert.ok(updater.includes(`options: [all, ${formulaNames.join(', ')}]`));
+  for (const name of formulaNames)
+    assert.ok(read('README.md').includes(`brew install ai-all-ai/tap/${name}\n`), name);
 });
 
 test('the updater opens a pull request only for a new version', () => {
