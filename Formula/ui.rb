@@ -1,10 +1,8 @@
 class Ui < Formula
-  desc "Universal monochrome UI foundation, design tokens, and living pattern catalog for DS7 web projects"
+  desc "Vue UI system with design tokens, Brandbook, and Nuxt developer tools"
   homepage "https://github.com/ai-all-ai/ui"
-
-  url "https://registry.npmjs.org/@ai.all/ui/-/ui-1.1.0.tgz"
-  sha256 "9e23ca72618b3f2f5025af01e1705f13a889fc16fe5bd93f006bc30b18a8e08c"
-
+  url "https://registry.npmjs.org/@ai.all/ui/-/ui-1.2.0.tgz"
+  sha256 "8430d0e05cea54dd4079d9f3b275aa67cbac86cb9b84be2da9d4b7dabe625bb2"
   license "MIT"
 
   depends_on "node"
@@ -15,6 +13,6 @@ class Ui < Formula
   end
 
   test do
-    assert_match "1.1.0", shell_output("#{bin}/ui --version")
+    assert_match "1.2.0", shell_output("#{bin}/ui --version")
   end
 end
