@@ -1,8 +1,8 @@
 class Ui < Formula
   desc "Vue UI system with design tokens, Brandbook, and Nuxt developer tools"
   homepage "https://github.com/ai-all-ai/ui"
-  url "https://registry.npmjs.org/@ai.all/ui/-/ui-1.6.0.tgz"
-  sha256 "7274985e3277a37285ef690550b3df075d6218ebed88d4f7dbd6171b803e881e"
+  url "https://registry.npmjs.org/@ai.all/ui/-/ui-1.6.2.tgz"
+  sha256 "cb4ff67832bed04618786b9b4fb785267fa91ae6b3c072ed465aef58cbfce01f"
   license "MIT"
 
   depends_on "node"
@@ -13,6 +13,6 @@ class Ui < Formula
   end
 
   test do
-    assert_match "1.6.0", shell_output("#{bin}/ui --version")
+    assert_match "1.6.2", shell_output("#{bin}/ui --version")
   end
 end
