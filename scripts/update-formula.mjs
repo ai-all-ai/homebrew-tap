@@ -199,6 +199,11 @@ async function main([first, second]) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(`Homebrew formula update failed: ${error.message}`);
+    if (/ETARGET|No matching version/i.test(error.message)) {
+      console.error(
+        'Hint: Homebrew waits 24 hours before installing newly published npm dependencies; retry after the cooldown.',
+      );
+    }
     process.exitCode = 1;
   });
 }
