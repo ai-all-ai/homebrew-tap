@@ -1,8 +1,8 @@
 class Ds < Formula
   desc "Static-site build and delivery optimization engine for AI.ALL"
   homepage "https://github.com/ai-all-ai/ds"
-  url "https://registry.npmjs.org/@ai.all/ds/-/ds-1.1.5.tgz"
-  sha256 "2e32bb394314a7008903402309aefb2fb2defa0322d9572cf90c3f25ecc58486"
+  url "https://registry.npmjs.org/@ai.all/ds/-/ds-1.1.6.tgz"
+  sha256 "9f8e92ea80bb0fec591ef3070f3f6af82851f6c481b9b4aef6d81ea062d98d0f"
   license "MIT"
 
   depends_on "node"
@@ -13,6 +13,6 @@ class Ds < Formula
   end
 
   test do
-    assert_match "1.1.5", shell_output("#{bin}/ds --version")
+    assert_match "1.1.6", shell_output("#{bin}/ds --version")
   end
 end
